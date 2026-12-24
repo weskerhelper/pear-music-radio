@@ -1,0 +1,4 @@
+album_art = true
+pause_on_start = true
+controller_skip = true
+normalize_local_files = false
