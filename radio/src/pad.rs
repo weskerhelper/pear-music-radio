@@ -1,4 +1,4 @@
-//! Hold D-pad Left and press RT for the next song or LT for the previous song.
+//! Hold D-pad Left and double-press RT for the next song or LT for the previous song.
 //! Read the controller only while the game window is in front:
 //! through XInput (as larp reads it), or, for those two, which are not XInput devices and which vodka reads over HID, from their HID
 //! reports (hidpad.rs). link.rs acts on a press only while the game plays our station. `controller_skip = false` in
@@ -26,6 +26,8 @@ const TRIGGER_THRESHOLD: u8 = 30;
 /// A press waits this long for link.rs (a busy tick can take a moment); older ones are dropped, never acted on late.
 const FRESH: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(10);
+/// Two distinct trigger presses must finish within this window; a release is required between them.
+const DOUBLE_TAP: Duration = Duration::from_millis(450);
 /// An empty controller slot is slow to ask (XInput); empty ones are looked at this often.
 const SCAN: Duration = Duration::from_secs(2);
 
@@ -123,17 +125,37 @@ fn game_in_front() -> bool {
 }
 
 /// Detect a fresh trigger press while D-pad Left is held.
-fn skips(last: u16, now: u16) -> impl Iterator<Item = Skip> {
-    let down = now & !last;
-    let held = now & DPAD_LEFT != 0;
-    [(RIGHT_TRIGGER, Skip::Next), (LEFT_TRIGGER, Skip::Previous)]
-        .into_iter().filter(move |&(bit, _)| held && down & bit != 0).map(|(_, skip)| skip)
+#[derive(Default)]
+struct DoubleTap {
+    first: [Option<Instant>; 2],
+}
+
+impl DoubleTap {
+    fn update(&mut self, last: u16, now: u16, at: Instant) -> Vec<Skip> {
+        // Releasing the radio-wheel button cancels an unfinished gesture.
+        if now & DPAD_LEFT == 0 {
+            self.first = [None, None];
+            return Vec::new();
+        }
+        let down = now & !last;
+        let mut result = Vec::new();
+        for (index, (bit, action)) in [(LEFT_TRIGGER, Skip::Previous), (RIGHT_TRIGGER, Skip::Next)].into_iter().enumerate() {
+            if down & bit == 0 { continue; }
+            if self.first[index].is_some_and(|first| at.duration_since(first) <= DOUBLE_TAP) {
+                result.push(action);
+                self.first[index] = None;
+            } else {
+                self.first[index] = Some(at);
+            }
+        }
+        result
+    }
 }
 
 /// Queues the skips a new reading asks for (only while the game window is in front).
-fn note(last: u16, now: u16, front: bool) {
-    if !front { return; }
-    let new: Vec<Skip> = skips(last, now).collect();
+fn note(taps: &mut DoubleTap, last: u16, now: u16, front: bool) {
+    if !front { taps.first = [None, None]; return; }
+    let new = taps.update(last, now, Instant::now());
     if new.is_empty() { return; }
     let mut p = presses();
     p.retain(|(t, _)| t.elapsed() < FRESH); // none taken (the link thread gone): no pile-up
@@ -142,16 +164,18 @@ fn note(last: u16, now: u16, front: bool) {
 
 fn run() {
     let xi = xinput();
-    match xi { Some(_) => log("pad: hold D-pad Left and press RT for next song or LT for previous"),
+    match xi { Some(_) => log("pad: hold D-pad Left and double-press RT for next song or LT for previous"),
                None => log("pad: XInput not found (a DualSense or DualShock 4 is still read over HID)") }
-    log("pad: PlayStation: hold D-pad Left and press R2 for next song or L2 for previous");
+    log("pad: PlayStation: hold D-pad Left and double-press R2 for next song or L2 for previous");
     let mut last = [0u16; 4];
+    let mut taps: [DoubleTap; 4] = std::array::from_fn(|_| DoubleTap::default());
     let mut last_packet = [0u32; 4];
     let mut connected = [false; 4];
     // a DualSense or DualShock 4 is not an XInput device and vodka reads it over HID (hidpad.rs); read here only
     // while no XInput pad is connected, or a pad seen both ways would skip twice for one press
     let mut hid: Option<crate::hidpad::Hid> = None;
     let mut hid_last: Option<u16> = None; // None: the first reading is the baseline
+    let mut hid_taps = DoubleTap::default();
     let mut hid_err = String::new();
     let mut next_scan = Instant::now();
     while !STOP.load(Ordering::SeqCst) {
@@ -182,9 +206,10 @@ fn run() {
                     // the first reading is the baseline: buttons already down then (held through a reconnect, or at
                     // start) are not new presses
                     last[i] = now;
+                    taps[i] = DoubleTap::default();
                     continue;
                 }
-                note(last[i], now, front);
+                note(&mut taps[i], last[i], now, front);
                 last[i] = now;
             }
         }
@@ -193,7 +218,7 @@ fn run() {
         } else {
             if hid.is_none() && scan {
                 match crate::hidpad::Hid::open() {
-                    Ok(Some(h)) => { hid = Some(h); hid_last = None; hid_err.clear(); }
+                    Ok(Some(h)) => { hid = Some(h); hid_last = None; hid_taps = DoubleTap::default(); hid_err.clear(); }
                     Ok(None) => hid_err.clear(),
                     Err(e) => if e != hid_err { log(&format!("pad: controller found but not readable: {e}")); hid_err = e; },
                 }
@@ -204,11 +229,11 @@ fn run() {
                         if front && now != 0 && hid_last != Some(now) {
                             PAD_ACTIVITY_MS.store(unsafe { GetTickCount64() }, Ordering::Relaxed);
                         }
-                        if let Some(prev) = hid_last { note(prev, now, front); }
+                        if let Some(prev) = hid_last { note(&mut hid_taps, prev, now, front); }
                         hid_last = Some(now);
                     }
                     Ok(None) => {}
-                    Err(()) => { log(&format!("pad: the {} is gone", h.name())); hid = None; }
+                    Err(()) => { log(&format!("pad: the {} is gone", h.name())); hid = None; hid_taps = DoubleTap::default(); }
                 }
             }
         }
@@ -224,14 +249,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn triggers_skip_only_with_dpad_left_held() {
-        let v = |last, now| skips(last, now).collect::<Vec<_>>();
-        assert!(v(0, LEFT_TRIGGER).is_empty());
-        assert!(v(DPAD_LEFT, DPAD_LEFT | B | X).is_empty());
-        assert_eq!(v(DPAD_LEFT, DPAD_LEFT | LEFT_TRIGGER), vec![Skip::Previous]);
-        assert_eq!(v(DPAD_LEFT, DPAD_LEFT | RIGHT_TRIGGER), vec![Skip::Next]);
-        assert_eq!(v(0, DPAD_LEFT | LEFT_TRIGGER), vec![Skip::Previous]);
-        assert!(v(DPAD_LEFT | LEFT_TRIGGER, DPAD_LEFT | LEFT_TRIGGER).is_empty());
-        assert!(v(LEFT_TRIGGER, DPAD_LEFT | LEFT_TRIGGER).is_empty());
+    fn triggers_skip_only_on_two_presses_with_wheel_held() {
+        let mut taps = DoubleTap::default();
+        let t = Instant::now();
+        assert!(taps.update(DPAD_LEFT, DPAD_LEFT | RIGHT_TRIGGER, t).is_empty());
+        assert!(taps.update(DPAD_LEFT | RIGHT_TRIGGER, DPAD_LEFT | RIGHT_TRIGGER, t + Duration::from_millis(100)).is_empty());
+        assert!(taps.update(DPAD_LEFT | RIGHT_TRIGGER, DPAD_LEFT, t + Duration::from_millis(150)).is_empty());
+        assert_eq!(taps.update(DPAD_LEFT, DPAD_LEFT | RIGHT_TRIGGER, t + Duration::from_millis(300)), vec![Skip::Next]);
+        assert!(taps.update(DPAD_LEFT | RIGHT_TRIGGER, 0, t + Duration::from_millis(350)).is_empty());
+        assert!(taps.update(0, DPAD_LEFT | RIGHT_TRIGGER, t + Duration::from_millis(400)).is_empty());
+        assert!(taps.update(DPAD_LEFT | RIGHT_TRIGGER, DPAD_LEFT, t + Duration::from_millis(500)).is_empty());
+        assert!(taps.update(DPAD_LEFT, DPAD_LEFT | RIGHT_TRIGGER, t + Duration::from_millis(950)).is_empty());
+        assert!(taps.update(DPAD_LEFT | RIGHT_TRIGGER, DPAD_LEFT, t + Duration::from_millis(1000)).is_empty());
+        assert_eq!(taps.update(DPAD_LEFT, DPAD_LEFT | RIGHT_TRIGGER, t + Duration::from_millis(1100)), vec![Skip::Next]);
+        let mut taps = DoubleTap::default();
+        assert!(taps.update(0, LEFT_TRIGGER, t).is_empty());
+        assert!(taps.update(LEFT_TRIGGER, DPAD_LEFT | LEFT_TRIGGER, t + Duration::from_millis(40)).is_empty());
+        assert!(taps.update(DPAD_LEFT | LEFT_TRIGGER, DPAD_LEFT, t + Duration::from_millis(100)).is_empty());
+        assert!(taps.update(DPAD_LEFT, DPAD_LEFT | LEFT_TRIGGER, t + Duration::from_millis(120)).is_empty());
+        assert!(taps.update(DPAD_LEFT | LEFT_TRIGGER, DPAD_LEFT, t + Duration::from_millis(180)).is_empty());
+        assert_eq!(taps.update(DPAD_LEFT, DPAD_LEFT | LEFT_TRIGGER, t + Duration::from_millis(240)), vec![Skip::Previous]);
     }
 }

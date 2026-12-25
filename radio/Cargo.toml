@@ -1,6 +1,6 @@
 [package]
 name = "vi_radio"
-version = "0.1.0-beta.1"
+version = "0.2.0"
 edition = "2021"
 description = "Pear Music: a custom radio station and phone player for a compatible game runtime"
 license = "MIT"

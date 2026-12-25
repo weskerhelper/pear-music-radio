@@ -2,7 +2,7 @@
 
 Pear Music adds a custom radio station and phone app that control a compatible Pear Desktop music session. The station plays through the game's radio, and the phone app runs through VISE.
 
-This is a **beta** for the tested Windows game runtime and game build 1.0.2.1. Other builds and runtimes have not been verified. It is an independent mod, with no affiliation with Pear Desktop, YouTube, Rockstar Games, or Take-Two Interactive.
+This release is for the tested Windows game runtime and game build 1.0.2.1. Other builds and runtimes have not been verified. It is an independent mod, with no affiliation with Pear Desktop, YouTube, Rockstar Games, or Take-Two Interactive.
 
 ## Requirements
 
@@ -23,18 +23,19 @@ The radio plugin controls Pear playback. With `pause_on_start = true` (the suppl
 
 | Where | Controller | Keyboard |
 | --- | --- | --- |
-| Radio station, skip | Hold D-pad Left + RT/LT (PlayStation: R2/L2) | — |
+| Radio station, next/previous | Hold D-pad Left and double-press RT/LT (PlayStation: R2/L2); release between presses | Open the wheel with Q, then double-press L/J |
 | Phone, open | Select Pear Music tile | F8 |
 | Phone, play/pause | A | Space |
 | Phone, next/previous | RB/LB | L/J |
 | Phone, close | B | Escape |
 
 Keyboard phone navigation uses the arrow keys. The phone panel changes button prompts for Xbox, PlayStation, and keyboard input.
+The wheel shows previous/next hints with controller button icons or keyboard keycaps beside the song text only while Pear Music's radio wheel is open. They switch between Xbox LT/RT, PlayStation L2/R2, and keyboard J/L. A double press must complete within 450 ms; releasing the wheel button cancels it.
 
 License and credits are in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Known limits
 
-- This beta has been tested primarily on one Windows setup. The current audio handoff and vehicle-return fixes need broader testing.
+- This release has been tested primarily on one Windows setup. The current audio handoff and vehicle-return fixes need broader testing.
 - The phone bridge depends on VISE's UI bridge layout used by the tested runtime; another VISE build may need adjustment.
 - The mod reads the current Pear media session. If Pear does not expose one, the station cannot start it until a playlist has been played in Pear once.

@@ -33,6 +33,7 @@ Copy the following files into the folder containing `vise_core.dll`:
 | `radio\ytm_pear_radio.toml` | `plugins\ytm_pear_radio.toml` |
 | `build\pear_phone_bridge.asi` | `plugins\pear_phone_bridge.asi` |
 | `phone\pear_phone.luau` | `scripts\pear_phone.luau` |
+| `phone\pear_radio_hint.luau` | `scripts\pear_radio_hint.luau` |
 | `phone\pear_phone\icon.png` | `scripts\pear_phone\icon.png` |
 
 Close the game and launcher before replacing plugins. Back up an existing config if you changed its settings.

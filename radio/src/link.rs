@@ -90,6 +90,21 @@ pub unsafe extern "system" fn vi_phone_status(out: *mut u8, cap: usize) -> usize
     json.len()
 }
 
+/// Called only from VISE's game tick. The radio-wheel gate comes from the same
+/// tested build used by RadioVolume; the station check keeps the hint off other stations.
+#[no_mangle]
+pub unsafe extern "system" fn vi_pear_wheel_hint() -> u32 {
+    if !crate::build_ok() { return 0; }
+    let image = crate::image_base();
+    if image == 0 || rb(image + 0x9E2FF10) != 1 { return 0; }
+    let r = radio_object(image);
+    let clone = crate::setup::CLONE.load(Ordering::Relaxed);
+    if r == 0 || clone == 0 || !radio_on(r) { return 0; }
+    let em = player_emitter(image, r);
+    if em == 0 { return 0; }
+    (rq(em + EM_STATION) == clone) as u32
+}
+
 pub fn start() {
     let mut t = match THREAD.lock() { Ok(t) => t, Err(_) => return };
     if t.is_some() { return; }

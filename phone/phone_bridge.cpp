@@ -16,6 +16,7 @@ using CoverHash = unsigned long long (WINAPI*)();
 using PhoneOpen = void (WINAPI*)(unsigned);
 using PromptValue = unsigned (WINAPI*)();
 using PadActivity = unsigned long long (WINAPI*)();
+using WheelHint = unsigned (WINAPI*)();
 Command command = nullptr;
 Status status = nullptr;
 Cover cover = nullptr;
@@ -23,6 +24,8 @@ CoverHash cover_hash = nullptr;
 PhoneOpen phone_open = nullptr;
 PromptValue pad_kind = nullptr, prompt_override = nullptr;
 PadActivity pad_activity = nullptr;
+WheelHint wheel_hint = nullptr;
+bool wheel_hint_shown = false;
 std::atomic<bool> open{false};
 std::atomic<unsigned> active_input{0}; // 0 unknown, 1 Xbox, 2 PlayStation, 3 keyboard, 4 generic pad
 std::atomic<unsigned long long> keyboard_at{0}, pad_event_at{0};
@@ -100,6 +103,7 @@ void bind_radio() {
     pad_kind = reinterpret_cast<PromptValue>(GetProcAddress(mod, "vi_phone_pad_kind"));
     prompt_override = reinterpret_cast<PromptValue>(GetProcAddress(mod, "vi_phone_prompt_override"));
     pad_activity = reinterpret_cast<PadActivity>(GetProcAddress(mod, "vi_phone_pad_activity_ms"));
+    wheel_hint = reinterpret_cast<WheelHint>(GetProcAddress(mod, "vi_pear_wheel_hint"));
 }
 
 void VISE_CALL on_key(void*, uint32_t, int32_t down, uint32_t modifiers) {
@@ -116,6 +120,11 @@ void VISE_CALL on_command(void*, vise_str_view_t, vise_str_view_t payload) {
     if (is("input_playstation")) { active_input = 2; pad_event_at = GetTickCount64(); return; }
     if (is("input_keyboard")) { active_input = 3; keyboard_at = GetTickCount64(); return; }
     if (is("input_gamepad")) { active_input = 4; pad_event_at = GetTickCount64(); return; }
+    if (is("wheel_previous") || is("wheel_next")) {
+        bind_radio();
+        if (command && wheel_hint && wheel_hint()) command(is("wheel_previous") ? 3 : 4);
+        return;
+    }
     if (!open) return;
     bind_radio();
     if (phone_open) phone_open(1);
@@ -127,12 +136,28 @@ void VISE_CALL on_command(void*, vise_str_view_t, vise_str_view_t payload) {
 }
 
 void VISE_CALL on_tick(void*, double dt) {
-    if (!open || !host) return;
+    if (!host) return;
     elapsed += dt;
     if (elapsed < 0.25) return;
     elapsed = 0;
     bind_radio();
-    if (phone_open) phone_open(1);
+    const bool show_hint = wheel_hint && wheel_hint() != 0;
+    if (show_hint || show_hint != wheel_hint_shown) {
+        const unsigned override_kind = prompt_override ? prompt_override() : 0;
+        const auto from_pad = pad_activity ? pad_activity() : 0;
+        const auto from_script = pad_event_at.load();
+        const auto last_pad = from_pad > from_script ? from_pad : from_script;
+        const auto last_keyboard = keyboard_at.load();
+        const unsigned detected = (override_kind == 1 || override_kind == 2) ?
+            override_kind : (pad_kind ? pad_kind() : 0);
+        const unsigned kind = last_keyboard > last_pad ? 0 : detected;
+        char event[80];
+        std::snprintf(event, sizeof(event), "{\"show\":%s,\"pad\":%u}", show_hint ? "true" : "false", kind);
+        host->emit_event(host->ctx, view("pear_radio:wheel_hint"), view(event), VISE_EVENT_EMIT_NONE);
+    }
+    wheel_hint_shown = show_hint;
+    if (!open && !show_hint) return;
+    if (open && phone_open) phone_open(1);
     char json[1024] = {};
     if (!status || !status(json, sizeof(json))) return;
     AcquireSRWLockExclusive(&state_lock);
@@ -145,6 +170,7 @@ void VISE_CALL on_tick(void*, double dt) {
     duration_ms = dur ? _strtoui64(dur + 14, nullptr, 10) : 0;
     ReleaseSRWLockExclusive(&state_lock);
     host->emit_event(host->ctx, view("pear_phone:state"), view(json), VISE_EVENT_EMIT_NONE);
+    if (!open) return;
     if (cover_hash && cover) {
         const auto hash = cover_hash();
         if (hash != sent_cover) {
@@ -312,7 +338,7 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* d) {
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     if (!vise_host_compatible(api) || !info) return VISE_ERR_ABI_MISMATCH;
     host = api;
-    *info = {sizeof(*info), VISE_ABI_MAJOR, VISE_ABI_MINOR, view("Pear Music Phone"), view("0.1.0-beta.1"), view("Pear Music contributors")};
+    *info = {sizeof(*info), VISE_ABI_MAJOR, VISE_ABI_MINOR, view("Pear Music Phone"), view("0.2.0"), view("Pear Music contributors")};
     if (api->subscribe_event(api->ctx, view("pear_phone:command"), on_command, nullptr, &command_sub) != VISE_OK)
         return VISE_ERR_UNAVAILABLE;
     if (api->register_tick(api->ctx, on_tick, nullptr, &tick) != VISE_OK) {
@@ -332,5 +358,6 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* api) {
     if (vise_handle_valid(tick)) api->unregister_tick(api->ctx, tick);
     if (vise_handle_valid(command_sub)) api->unsubscribe_event(api->ctx, command_sub);
     host = nullptr; command = nullptr; status = nullptr; cover = nullptr; cover_hash = nullptr; phone_open = nullptr;
-    pad_kind = nullptr; prompt_override = nullptr; pad_activity = nullptr; open = false;
+    pad_kind = nullptr; prompt_override = nullptr; pad_activity = nullptr; wheel_hint = nullptr;
+    wheel_hint_shown = false; open = false;
 }
