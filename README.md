@@ -6,14 +6,14 @@ This release is for the tested Windows game runtime and game build 1.0.2.1. Othe
 
 ## Requirements
 
-- [VISE](https://github.com/letilav0/VISE) installed in the game runner folder, tested with Vodka on game build 1.0.2.1.
+- [VISE](https://github.com/letilav0/VISE) installed in the launcher folder used to run the game, tested with Vodka on game build 1.0.2.1.
 - [Pear Desktop](https://github.com/pear-devs/pear-desktop) running a YouTube Music playlist. Start a song once in Pear so Windows exposes its media session.
 - Windows 11 x64. The radio uses Windows media controls and WASAPI process loopback.
 
 ## Install
 
-1. Close the game and its launcher. Find the folder containing `vise_core.dll`, `plugins`, and `scripts`. This may be the game folder or a separate runner folder, depending on the setup.
-2. Back up any existing Pear Music files. Extract the Windows release ZIP into that VISE folder, allowing its `plugins` and `scripts` folders to merge. The ZIP has both the radio and phone app; no separate installer is needed.
+1. Close the game and its launcher. Find the folder you launch the game from, containing `vise_core.dll`, `plugins`, and `scripts`. Depending on your setup, this may be the game folder or a separate runner folder.
+2. Back up any existing Pear Music files, especially a customized `plugins/ytm_pear_radio.toml`. Right-click the Windows release ZIP and choose **Extract All**. Open the extracted folder, then copy **everything inside it** into your launcher folder. Merge the `plugins` and `scripts` folders. Keep your customized TOML when Windows asks about replacing it. The ZIP has both the radio and phone app; no separate installer is needed.
 3. Remove or disable an older `ytm_radio.asi`, `vi_radio.asi`, Spotify Radio fork, or old YouTube Music phone script before launch. Keep one radio implementation active.
    If you used the separate RadioVolume mod, remove its `plugins\RadioVolume.asi` and `scripts\radio_volume_ui.luau`; Pear Music now includes radio volume controls.
 4. Open Pear Desktop and start a playlist once. Launch the game, enter a vehicle, turn on the radio, and select **Pear Music** on the radio wheel or phone.
@@ -24,7 +24,13 @@ The radio plugin controls Pear playback. With `pause_on_start = true` (the suppl
 
 Pear checks the latest GitHub release once in the background when the game loads. If a newer version is available, a small notice appears on the Pear Music radio wheel. The check does not install anything while the game is running.
 
-To update, close the game and launcher, then double-click **Pear Music Update.cmd** in the VISE folder. It downloads the official Windows release ZIP, verifies its published SHA-256 digest, checks the package version and files, and backs up every target before replacing anything. It preserves an existing `plugins\ytm_pear_radio.toml` and restores replaced files if installation fails. Keep the launcher closed until it finishes. If the network check fails, the existing installation remains usable.
+To update automatically, close the game and launcher, then double-click **Pear Music Update.cmd** in your launcher folder (the one containing `vise_core.dll`, `plugins`, and `scripts`). It downloads the official Windows release ZIP, verifies its published SHA-256 digest, checks the package version and files, and backs up every target before replacing anything. It preserves an existing `plugins/ytm_pear_radio.toml` and restores replaced files if installation fails. Keep the launcher closed until it finishes. If the network check fails, the existing installation remains usable.
+
+To update manually, close the game and launcher, choose **Extract All** on the new ZIP, then copy everything inside the extracted folder into that same launcher folder. Preserve your customized `plugins/ytm_pear_radio.toml` when replacing files.
+
+## Uninstall
+
+Close the game and launcher. In your launcher folder (containing `vise_core.dll`, `plugins`, and `scripts`), remove only these Pear Music files: `plugins/ytm_pear_radio.asi`, `plugins/pear_phone_bridge.asi`, `plugins/ytm_pear_radio.toml`, `scripts/pear_phone.luau`, `scripts/pear_radio_hint.luau`, `scripts/pear_radio_volume.luau`, `scripts/pear_phone/icon.png`, `Pear Music Update.cmd`, `pear-music-updater.ps1`, and `pear-music-version.txt`. Back up the TOML first if you customized it. You may also remove Pear Music's log and state files beside the radio plugin after confirming your desktop audio has returned to its normal level. Leave VISE, the launcher, and unrelated mods in place.
 
 ## Controls
 
