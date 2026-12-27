@@ -105,6 +105,35 @@ pub unsafe extern "system" fn vi_pear_wheel_hint() -> u32 {
     (rq(em + EM_STATION) == clone) as u32
 }
 
+// The game's shared media volume is used by every radio station. Return 0
+// when unavailable; otherwise encode levels 0..10 as 1..11.
+#[no_mangle]
+pub unsafe extern "system" fn vi_pear_volume_state() -> u32 {
+    if !crate::build_ok() { return 0; }
+    let image = crate::image_base();
+    if image == 0 { return 0; }
+    let wheel = image + 0x9E2FF10;
+    let volume = image + 0x9F15E98;
+    if !crate::probe::readable(wheel, 1) || !crate::probe::readable(volume, 4) || rb(wheel) != 1 { return 0; }
+    let level = core::ptr::read_unaligned(volume as *const i32);
+    if !(0..=10).contains(&level) { return 0; }
+    level as u32 + 1
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn vi_pear_volume_step(direction: u32) -> u32 {
+    if direction != 1 && direction != 2 { return 0; }
+    let state = vi_pear_volume_state();
+    if state == 0 { return 0; }
+    let image = crate::image_base();
+    let address = image + 0x9F15E98;
+    let next = (state as i32 - 1 + if direction == 1 { 1 } else { -1 }).clamp(0, 10);
+    // A wheel close or a game settings change between read and write cancels the step.
+    if rb(image + 0x9E2FF10) != 1 || core::ptr::read_unaligned(address as *const i32) != state as i32 - 1 { return 0; }
+    core::ptr::write_unaligned(address as *mut i32, next);
+    next as u32 + 1
+}
+
 pub fn start() {
     let mut t = match THREAD.lock() { Ok(t) => t, Err(_) => return };
     if t.is_some() { return; }

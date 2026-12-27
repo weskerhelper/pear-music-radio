@@ -1,4 +1,5 @@
 /build/
+/tests/fixture/
 /radio/target/
 /radio/work/
 *.asi

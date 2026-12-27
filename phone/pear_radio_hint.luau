@@ -8,6 +8,7 @@ local age = 1
 local alpha = 0
 local pad_kind = "none"
 local radio_pad_kind = 0
+local update_version = 0
 local song_title = ""
 local song_artist = ""
 local time = 0
@@ -19,9 +20,11 @@ vise.events.on("pear_radio:wheel_hint", function(state)
     if type(state) == "table" then
         shown = state.show == true
         radio_pad_kind = tonumber(state.pad) or 0
+        update_version = tonumber(state.update) or 0
     elseif type(state) == "string" then
         shown = string.find(state, '"show":true', 1, true) ~= nil
         radio_pad_kind = tonumber(string.match(state, '"pad":(%d+)')) or 0
+        update_version = tonumber(string.match(state, '"update":(%d+)')) or 0
     end
     age = 0
 end)
@@ -107,6 +110,23 @@ UI.hud(function(dt: number)
     outlined("x2 PREV", left_x + icon_w + inner_gap + prev_w / 2, mid - cap / 2, cap, alpha)
     trigger("right", playstation, keyboard, right_x, mid, alpha)
     outlined("x2 NEXT", right_x + icon_w + inner_gap + next_w / 2, mid - cap / 2, cap, alpha)
+    if update_version > 0 then
+        local major = math.floor(update_version / 10000)
+        local minor = math.floor(update_version / 100) % 100
+        local patch = update_version % 100
+        local notice = "PEAR MUSIC v" .. tostring(major) .. "." .. tostring(minor) .. "." .. tostring(patch) .. " AVAILABLE"
+        local instruction = "CLOSE GAME, RUN PEAR MUSIC UPDATE.CMD"
+        local right = Draw.width() - 32
+        local width = math.max(Draw.measure(notice, Draw.cap_size(14, "heavy"), "heavy"),
+            Draw.measure(instruction, Draw.cap_size(11, "heavy"), "heavy")) + 28
+        Draw.round_rect(right - width, 160, width, 49, 7, { 18, 18, 23, alpha * 0.55 })
+        Draw.text(notice, right - 14, 171,
+            { size = Draw.cap_size(14, "heavy"), face = "heavy", color = {255,255,255,alpha},
+              align = "right", capline = true })
+        Draw.text(instruction, right - 14, 190,
+            { size = Draw.cap_size(11, "heavy"), face = "heavy", color = {218,218,224,alpha},
+              align = "right", capline = true })
+    end
 end)
 
 vise.on_tick(function(dt: number)

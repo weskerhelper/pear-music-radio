@@ -23,6 +23,8 @@ build-phone.cmd
 
 The radio output is `radio\target\release\vi_radio.dll`; the phone bridge output is `build\pear_phone_bridge.asi`. The `vi_radio` Rust crate name comes from the MIT-licensed base. Its installed filename is `ytm_pear_radio.asi` for compatibility with existing setups.
 
+Before a release, set the same version in `radio\Cargo.toml`, `phone\phone_bridge.cpp` (`installed_version`, plugin display version, and user agent), and `pear-music-version.txt`. Run `build-player-zip.ps1` to make the player ZIP and record its SHA-256 in the GitHub release. The in-game checker reads the latest GitHub release tag; the updater requires a matching ZIP asset and its published SHA-256 digest.
+
 ## Install a source build
 
 Copy the following files into the folder containing `vise_core.dll`:
@@ -34,6 +36,10 @@ Copy the following files into the folder containing `vise_core.dll`:
 | `build\pear_phone_bridge.asi` | `plugins\pear_phone_bridge.asi` |
 | `phone\pear_phone.luau` | `scripts\pear_phone.luau` |
 | `phone\pear_radio_hint.luau` | `scripts\pear_radio_hint.luau` |
+| `phone\pear_radio_volume.luau` | `scripts\pear_radio_volume.luau` |
 | `phone\pear_phone\icon.png` | `scripts\pear_phone\icon.png` |
+| `pear-music-version.txt` | `pear-music-version.txt` |
+| `pear-music-updater.ps1` | `pear-music-updater.ps1` |
+| `Pear Music Update.cmd` | `Pear Music Update.cmd` |
 
 Close the game and launcher before replacing plugins. Back up an existing config if you changed its settings.

@@ -1,0 +1,41 @@
+$ErrorActionPreference = 'Stop'
+$version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'pear-music-version.txt') -Raw).Trim()
+if ($version -cnotmatch '^v\d{1,2}\.\d{1,2}\.\d{1,2}$') { throw 'Invalid player version.' }
+$plain = $version.Substring(1)
+$parts = $plain.Split('.')
+$encoded = [int]$parts[0] * 10000 + [int]$parts[1] * 100 + [int]$parts[2]
+$cargo = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'radio\Cargo.toml') -Raw
+$lock = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'radio\Cargo.lock') -Raw
+$bridge = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'phone\phone_bridge.cpp') -Raw
+if ($cargo -notmatch ('(?m)^version = "' + [regex]::Escape($plain) + '"\r?$') -or
+    $lock -notmatch ('(?s)name = "vi_radio"\s+version = "' + [regex]::Escape($plain) + '"') -or
+    $bridge -notmatch ('installed_version = ' + $encoded + '\s*;') -or
+    $bridge -notmatch ('PearMusic/' + [regex]::Escape($plain)) -or
+    $bridge -notmatch ('view\("' + [regex]::Escape($plain) + '"\)')) {
+    throw 'Source, bridge, and package versions do not match.'
+}
+$folder = Join-Path $PSScriptRoot 'build\player-zip'
+if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
+New-Item -ItemType Directory -Path $folder | Out-Null
+$files = @{
+    'radio\target\release\vi_radio.dll' = 'plugins\ytm_pear_radio.asi'
+    'radio\ytm_pear_radio.toml' = 'plugins\ytm_pear_radio.toml'
+    'build\pear_phone_bridge.asi' = 'plugins\pear_phone_bridge.asi'
+    'phone\pear_phone.luau' = 'scripts\pear_phone.luau'
+    'phone\pear_radio_hint.luau' = 'scripts\pear_radio_hint.luau'
+    'phone\pear_radio_volume.luau' = 'scripts\pear_radio_volume.luau'
+    'phone\pear_phone\icon.png' = 'scripts\pear_phone\icon.png'
+    'pear-music-version.txt' = 'pear-music-version.txt'
+    'pear-music-updater.ps1' = 'pear-music-updater.ps1'
+    'Pear Music Update.cmd' = 'Pear Music Update.cmd'
+}
+foreach ($item in $files.GetEnumerator()) {
+    $source = Join-Path $PSScriptRoot $item.Key
+    if (-not (Test-Path -LiteralPath $source)) { throw "Missing $($item.Key)" }
+    $destination = Join-Path $folder $item.Value
+    New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
+    Copy-Item -LiteralPath $source -Destination $destination
+}
+$zip = Join-Path $PSScriptRoot ("build\pear-music-$($version.Substring(1))-windows-x64.zip")
+Compress-Archive -Path (Join-Path $folder '*') -DestinationPath $zip -Force
+Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Select-Object Path,Hash

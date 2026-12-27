@@ -4,7 +4,10 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <winhttp.h>
 #include "../third_party/vise.h"
+#pragma comment(lib, "winhttp.lib")
 
 namespace {
 const vise_host_api_v1* host = nullptr;
@@ -17,6 +20,7 @@ using PhoneOpen = void (WINAPI*)(unsigned);
 using PromptValue = unsigned (WINAPI*)();
 using PadActivity = unsigned long long (WINAPI*)();
 using WheelHint = unsigned (WINAPI*)();
+using VolumeStep = unsigned (WINAPI*)(unsigned);
 Command command = nullptr;
 Status status = nullptr;
 Cover cover = nullptr;
@@ -25,6 +29,55 @@ PhoneOpen phone_open = nullptr;
 PromptValue pad_kind = nullptr, prompt_override = nullptr;
 PadActivity pad_activity = nullptr;
 WheelHint wheel_hint = nullptr;
+WheelHint volume_state = nullptr;
+VolumeStep volume_step = nullptr;
+bool volume_shown = false;
+std::atomic<unsigned> newer_version{0};
+HANDLE update_worker = nullptr;
+constexpr unsigned installed_version = 300; // v0.3.0; raise with each published build
+
+DWORD WINAPI check_release(void*) {
+    HINTERNET session = WinHttpOpen(L"PearMusic/0.3.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) return 0;
+    WinHttpSetTimeouts(session, 3000, 3000, 3000, 3000);
+    HINTERNET connection = WinHttpConnect(session, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
+    HINTERNET request = connection ? WinHttpOpenRequest(connection, L"GET",
+        L"/repos/weskerhelper/pear-music-radio/releases/latest", nullptr,
+        WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
+    if (request) {
+        const wchar_t* headers = L"Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28";
+        if (WinHttpSendRequest(request, headers, -1, nullptr, 0, 0, 0) && WinHttpReceiveResponse(request, nullptr)) {
+            DWORD status = 0, size = sizeof(status);
+            if (WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                    WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX) && status == 200) {
+                std::string body;
+                char chunk[2048];
+                DWORD got = 0;
+                while (body.size() < 65536 && WinHttpReadData(request, chunk, sizeof(chunk), &got) && got) {
+                    body.append(chunk, got);
+                }
+                const auto key = body.find("\"tag_name\"");
+                if (key != std::string::npos) {
+                    const auto quote = body.find('"', body.find(':', key) + 1);
+                    if (quote != std::string::npos) {
+                        unsigned major = 0, minor = 0, patch = 0;
+                        char tail = 0;
+                        if (std::sscanf(body.c_str() + quote + 1, "v%u.%u.%u%c", &major, &minor, &patch, &tail) == 4 &&
+                            tail == '"' && major < 100 && minor < 100 && patch < 100) {
+                            const unsigned found = major * 10000 + minor * 100 + patch;
+                            if (found > installed_version) newer_version.store(found);
+                        }
+                    }
+                }
+            }
+        }
+        WinHttpCloseHandle(request);
+    }
+    if (connection) WinHttpCloseHandle(connection);
+    WinHttpCloseHandle(session);
+    return 0;
+}
 bool wheel_hint_shown = false;
 std::atomic<bool> open{false};
 std::atomic<unsigned> active_input{0}; // 0 unknown, 1 Xbox, 2 PlayStation, 3 keyboard, 4 generic pad
@@ -104,6 +157,8 @@ void bind_radio() {
     prompt_override = reinterpret_cast<PromptValue>(GetProcAddress(mod, "vi_phone_prompt_override"));
     pad_activity = reinterpret_cast<PadActivity>(GetProcAddress(mod, "vi_phone_pad_activity_ms"));
     wheel_hint = reinterpret_cast<WheelHint>(GetProcAddress(mod, "vi_pear_wheel_hint"));
+    volume_state = reinterpret_cast<WheelHint>(GetProcAddress(mod, "vi_pear_volume_state"));
+    volume_step = reinterpret_cast<VolumeStep>(GetProcAddress(mod, "vi_pear_volume_step"));
 }
 
 void VISE_CALL on_key(void*, uint32_t, int32_t down, uint32_t modifiers) {
@@ -123,6 +178,11 @@ void VISE_CALL on_command(void*, vise_str_view_t, vise_str_view_t payload) {
     if (is("wheel_previous") || is("wheel_next")) {
         bind_radio();
         if (command && wheel_hint && wheel_hint()) command(is("wheel_previous") ? 3 : 4);
+        return;
+    }
+    if (is("volume_up") || is("volume_down")) {
+        bind_radio();
+        if (volume_step) volume_step(is("volume_up") ? 1 : 2);
         return;
     }
     if (!open) return;
@@ -151,11 +211,26 @@ void VISE_CALL on_tick(void*, double dt) {
         const unsigned detected = (override_kind == 1 || override_kind == 2) ?
             override_kind : (pad_kind ? pad_kind() : 0);
         const unsigned kind = last_keyboard > last_pad ? 0 : detected;
-        char event[80];
-        std::snprintf(event, sizeof(event), "{\"show\":%s,\"pad\":%u}", show_hint ? "true" : "false", kind);
+        char event[96];
+        std::snprintf(event, sizeof(event), "{\"show\":%s,\"pad\":%u,\"update\":%u}",
+            show_hint ? "true" : "false", kind, newer_version.load());
         host->emit_event(host->ctx, view("pear_radio:wheel_hint"), view(event), VISE_EVENT_EMIT_NONE);
     }
     wheel_hint_shown = show_hint;
+    const unsigned encoded_volume = volume_state ? volume_state() : 0;
+    if (encoded_volume || volume_shown) {
+        const unsigned override_kind = prompt_override ? prompt_override() : 0;
+        const auto from_pad = pad_activity ? pad_activity() : 0;
+        const auto from_script = pad_event_at.load();
+        const unsigned detected = (override_kind == 1 || override_kind == 2) ?
+            override_kind : (pad_kind ? pad_kind() : 0);
+        const unsigned kind = keyboard_at.load() > (from_pad > from_script ? from_pad : from_script) ? 0 : detected;
+        char event[96];
+        std::snprintf(event, sizeof(event), "{\"show\":%s,\"level\":%u,\"pad\":%u}",
+            encoded_volume ? "true" : "false", encoded_volume ? encoded_volume - 1 : 0, kind);
+        host->emit_event(host->ctx, view("pear_radio:volume"), view(event), VISE_EVENT_EMIT_NONE);
+    }
+    volume_shown = encoded_volume != 0;
     if (!open && !show_hint) return;
     if (open && phone_open) phone_open(1);
     char json[1024] = {};
@@ -338,7 +413,7 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* d) {
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     if (!vise_host_compatible(api) || !info) return VISE_ERR_ABI_MISMATCH;
     host = api;
-    *info = {sizeof(*info), VISE_ABI_MAJOR, VISE_ABI_MINOR, view("Pear Music Phone"), view("0.2.0"), view("Pear Music contributors")};
+    *info = {sizeof(*info), VISE_ABI_MAJOR, VISE_ABI_MINOR, view("Pear Music Phone"), view("0.3.0"), view("Pear Music contributors")};
     if (api->subscribe_event(api->ctx, view("pear_phone:command"), on_command, nullptr, &command_sub) != VISE_OK)
         return VISE_ERR_UNAVAILABLE;
     if (api->register_tick(api->ctx, on_tick, nullptr, &tick) != VISE_OK) {
@@ -347,9 +422,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     }
     api->register_hud(api->ctx, on_hud, nullptr, &hud);
     api->register_key(api->ctx, on_key, nullptr, &key_sub);
+    update_worker = CreateThread(nullptr, 0, check_release, nullptr, 0, nullptr);
     return VISE_OK;
 }
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* api) {
+    if (update_worker) { WaitForSingleObject(update_worker, INFINITE); CloseHandle(update_worker); update_worker = nullptr; }
     if (phone_open) phone_open(0);
     if (vise_handle_valid(hud)) api->unregister_hud(api->ctx, hud);
     if (vise_handle_valid(key_sub)) api->unregister_key(api->ctx, key_sub);
@@ -359,5 +436,6 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* api) {
     if (vise_handle_valid(command_sub)) api->unsubscribe_event(api->ctx, command_sub);
     host = nullptr; command = nullptr; status = nullptr; cover = nullptr; cover_hash = nullptr; phone_open = nullptr;
     pad_kind = nullptr; prompt_override = nullptr; pad_activity = nullptr; wheel_hint = nullptr;
+    volume_state = nullptr; volume_step = nullptr; volume_shown = false;
     wheel_hint_shown = false; open = false;
 }
