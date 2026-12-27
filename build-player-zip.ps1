@@ -38,4 +38,15 @@ foreach ($item in $files.GetEnumerator()) {
 }
 $zip = Join-Path $PSScriptRoot ("build\pear-music-$($version.Substring(1))-windows-x64.zip")
 Compress-Archive -Path (Join-Path $folder '*') -DestinationPath $zip -Force
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::OpenRead($zip)
+try {
+    $actual = @($archive.Entries | Where-Object { $_.Length -gt 0 } |
+        ForEach-Object { $_.FullName.Replace('\', '/') } | Sort-Object)
+    $expected = @($files.Values | ForEach-Object { $_.Replace('\', '/') } | Sort-Object)
+    if (@(Compare-Object -ReferenceObject $expected -DifferenceObject $actual).Count -ne 0 -or
+        @($actual | Where-Object { $_ -match '(^|/)(target|build)/|\.exe$|\.pdb$|build_script' }).Count -ne 0) {
+        throw 'Player ZIP contains an unexpected or build-only file.'
+    }
+} finally { $archive.Dispose() }
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Select-Object Path,Hash

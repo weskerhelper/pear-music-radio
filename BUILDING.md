@@ -23,6 +23,8 @@ build-phone.cmd
 
 The radio output is `radio\target\release\vi_radio.dll`; the phone bridge output is `build\pear_phone_bridge.asi`. The `vi_radio` Rust crate name comes from the MIT-licensed base. Its installed filename is `ytm_pear_radio.asi` for compatibility with existing setups.
 
+Rust source builds generate temporary `build_script_build.exe` files under `radio\target`. Depending on a developer's Defender sample submission settings, Windows may submit those build files for analysis. The player ZIP includes only the listed runtime files; installing it does not run Rust or ship the temporary build executables.
+
 Before a release, set the same version in `radio\Cargo.toml`, `phone\phone_bridge.cpp` (`installed_version`, plugin display version, and user agent), and `pear-music-version.txt`. Run `build-player-zip.ps1` to make the player ZIP and record its SHA-256 in the GitHub release. The in-game checker reads the latest GitHub release tag; the updater requires a matching ZIP asset and its published SHA-256 digest.
 
 ## Install a source build
