@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest an improvement to Pear Music.
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: Please search existing issues first and describe the player benefit rather than only a technical implementation.
+  - type: textarea
+    id: need
+    attributes:
+      label: What would this improve?
+      description: Describe the situation and why the current behavior is difficult.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should Pear Music do?
+      description: Give an example of how a player would use it.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Other details (optional)
+      description: Mockups, related issues, input device, or alternatives you considered.
+    validations:
+      required: false

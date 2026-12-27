@@ -1,0 +1,99 @@
+name: Bug report
+description: Report a problem with Pear Music radio, phone, volume, or updates.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Pear Music. Please search existing issues first. Use the latest release if possible, and never post your entire log or configuration without checking it for private paths, song titles, or account details.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Where does the problem happen?
+      options:
+        - Car radio or audio
+        - Phone app
+        - Radio wheel or controls
+        - Volume
+        - Updater or installation
+        - Performance or FPS
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: Pear Music version
+      description: Read pear-music-version.txt in your VISE folder, or name the ZIP you installed.
+      placeholder: "v0.3.0"
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Game and mod setup
+      description: Include the game build, VISE version, launcher or runner, Windows version, Pear Desktop version, and other radio, audio, or phone mods. Write "unknown" where needed.
+      placeholder: |
+        Game build:
+        VISE version:
+        Launcher / runner:
+        Windows version:
+        Pear Desktop version:
+        Other radio / audio / phone mods:
+        Input device (Xbox, PlayStation, keyboard):
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe exactly what you saw or heard. Include any message shown on screen.
+      placeholder: "After switching cars, Pear Music is selected but no audio plays."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: "The current Pear Desktop playlist should resume through the car radio."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Start with the game and Pear Desktop state, then list each action. Say whether it happens every time or only sometimes.
+      placeholder: |
+        1. Start Pear Desktop with a playlist playing.
+        2. Launch the game and enter a car.
+        3. Select Pear Music, then...
+        Frequency: every time / sometimes / once
+    validations:
+      required: true
+  - type: textarea
+    id: performance
+    attributes:
+      label: Performance details (if relevant)
+      description: Give FPS before and after enabling Pear Music, CPU/GPU use, and when the drop begins (load, entering a car, opening the wheel, etc.). Include the same location and graphics settings for both measurements.
+      placeholder: |
+        FPS without Pear Music:
+        FPS with Pear Music:
+        CPU / GPU use:
+        When the drop starts:
+        Graphics settings / resolution:
+    validations:
+      required: false
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Relevant log lines, screenshots, or video (optional)
+      description: Attach only the relevant portion of plugins/ytm_pear_radio.log and screenshots if useful. Remove private paths, song titles, and account details before posting. Do not upload the full game or mod files.
+    validations:
+      required: false
+  - type: textarea
+    id: attempted
+    attributes:
+      label: What have you tried? (optional)
+      description: For example, restarting Pear Desktop, changing cars, disabling a conflicting mod, or reinstalling the release.
+    validations:
+      required: false

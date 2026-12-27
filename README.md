@@ -43,6 +43,10 @@ The volume slider sits below the song text on every station. It uses the game's 
 
 License and credits are in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Report a problem or suggest an improvement
+
+Use the [guided issue forms](https://github.com/weskerhelper/pear-music-radio/issues/new/choose). The bug form asks for the setup and exact steps needed to reproduce the problem. Review any log excerpt or screenshot for private paths, song titles, or account details before posting.
+
 ## Known limits
 
 - This release has been tested primarily on one Windows setup. The current audio handoff and vehicle-return fixes need broader testing.
