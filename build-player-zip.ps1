@@ -15,6 +15,9 @@ if ($cargo -notmatch ('(?m)^version = "' + [regex]::Escape($plain) + '"\r?$') -o
     throw 'Source, bridge, and package versions do not match.'
 }
 $folder = Join-Path $PSScriptRoot 'build\player-zip'
+if (-not ([IO.Path]::GetFullPath($folder)).StartsWith(([IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'build')) + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Unsafe player staging path.'
+}
 if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
 New-Item -ItemType Directory -Path $folder | Out-Null
 $files = @{
@@ -28,6 +31,12 @@ $files = @{
     'pear-music-version.txt' = 'pear-music-version.txt'
     'pear-music-updater.ps1' = 'pear-music-updater.ps1'
     'Pear Music Update.cmd' = 'Pear Music Update.cmd'
+    'README.md' = 'Pear Music Docs\README.md'
+    'LICENSE' = 'Pear Music Docs\LICENSE'
+    'THIRD_PARTY_NOTICES.md' = 'Pear Music Docs\THIRD_PARTY_NOTICES.md'
+    'third_party\VISE-LICENSE.txt' = 'Pear Music Docs\third_party\VISE-LICENSE.txt'
+    'third_party\phone-kit-LICENSE-MIT.txt' = 'Pear Music Docs\third_party\phone-kit-LICENSE-MIT.txt'
+    'third_party\Snake-LICENSE.txt' = 'Pear Music Docs\third_party\Snake-LICENSE.txt'
 }
 foreach ($item in $files.GetEnumerator()) {
     $source = Join-Path $PSScriptRoot $item.Key

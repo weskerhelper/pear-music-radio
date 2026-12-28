@@ -60,11 +60,23 @@ try {
         'plugins/pear_phone_bridge.asi', 'scripts/pear_phone.luau',
         'scripts/pear_radio_hint.luau', 'scripts/pear_radio_volume.luau',
         'scripts/pear_phone/icon.png', 'pear-music-version.txt',
-        'pear-music-updater.ps1', 'Pear Music Update.cmd')
+        'pear-music-updater.ps1', 'Pear Music Update.cmd',
+        'Pear Music Docs/README.md', 'Pear Music Docs/LICENSE',
+        'Pear Music Docs/THIRD_PARTY_NOTICES.md',
+        'Pear Music Docs/third_party/VISE-LICENSE.txt',
+        'Pear Music Docs/third_party/phone-kit-LICENSE-MIT.txt',
+        'Pear Music Docs/third_party/Snake-LICENSE.txt')
     $legacy = $tag -ceq 'v0.2.0'
     $required = @('plugins/ytm_pear_radio.asi', 'plugins/pear_phone_bridge.asi',
         'scripts/pear_phone.luau', 'scripts/pear_radio_hint.luau')
     if (-not $legacy) { $required += 'scripts/pear_radio_volume.luau', 'pear-music-version.txt' }
+    if ($available -ge [version]'0.4.0') {
+        $required += 'Pear Music Docs/README.md', 'Pear Music Docs/LICENSE',
+            'Pear Music Docs/THIRD_PARTY_NOTICES.md',
+            'Pear Music Docs/third_party/VISE-LICENSE.txt',
+            'Pear Music Docs/third_party/phone-kit-LICENSE-MIT.txt',
+            'Pear Music Docs/third_party/Snake-LICENSE.txt'
+    }
     $seen = @{}
     $archive = [IO.Compression.ZipFile]::OpenRead($zipPath)
     try {

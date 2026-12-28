@@ -777,7 +777,7 @@ impl Link {
                 self.publish_song(&title, &artist);
             }
             let key = crate::loud::key(&title, &artist, &album);
-            self.art.tick(&props, &key);
+            self.art.tick(&props, &key, &title, &artist, &album);
             self.loud.tick(&key, &title, None); // reset before a UI Automation search can stall this thread
             let was_local = self.local;
             // a local file? (loud.rs) A streamed song has a track number (0 for local files, seen 2026-12-10) and links

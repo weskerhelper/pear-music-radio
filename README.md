@@ -38,16 +38,19 @@ Close the game and launcher. In your launcher folder (containing `vise_core.dll`
 | --- | --- | --- |
 | Radio station, next/previous | Hold D-pad Left and double-press RT/LT (PlayStation: R2/L2); release between presses | Open the wheel with Q, then double-press L/J |
 | Radio volume, all stations | Hold D-pad Left and press Y/B (PlayStation: Triangle/Circle) | Open the wheel with Q, then press Up/Down |
-| Phone, open | Select Pear Music tile | F8 |
+| Phone, open | Select Pear Music tile | F8 while the phone is open |
 | Phone, play/pause | A | Space |
 | Phone, next/previous | RB/LB | L/J |
 | Phone, close | B | Escape |
 
 Keyboard phone navigation uses the arrow keys. The phone panel changes button prompts for Xbox, PlayStation, and keyboard input.
+The player draws onto the phone's in-game screen while the handset is open. Close the phone to close the player. This requires VISE's native game drawing backend.
+Pear Music uses the current song's album title, or looks it up by song title and artist, then requests that album's cover from TheAudioDB. The phone accepts only an exact matching album image with at least 500 source pixels in each direction. If no album cover is available, it uses Pear Desktop's Windows media thumbnail instead. The lookup runs in the background when the song changes and needs an internet connection but no Pear Desktop setting or personal API key. TheAudioDB's album image can differ from the one shown in Pear Desktop. Pear's fallback thumbnail may be song or video artwork rather than an album cover.
+VISE places the Pear Music tile in the next available phone slot and adds pages when needed. The player closes if another VISE app takes ownership of the phone screen.
 The wheel shows previous/next hints with controller button icons or keyboard keycaps beside the song text only while Pear Music's radio wheel is open. They switch between Xbox LT/RT, PlayStation L2/R2, and keyboard J/L. A double press must complete within 450 ms; releasing the wheel button cancels it.
 The volume slider sits below the song text on every station. It uses the game's 0–10 radio volume setting and shows prompts for the most recently used controller or keyboard.
 
-License and credits are in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The player ZIP includes this guide and the license notices in its `Pear Music Docs` folder. License and credits are in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Report a problem or suggest an improvement
 

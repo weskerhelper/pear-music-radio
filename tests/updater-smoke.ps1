@@ -1,6 +1,9 @@
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
 $fixture = Join-Path $PSScriptRoot 'fixture'
+if (-not ([IO.Path]::GetFullPath($fixture)).StartsWith(([IO.Path]::GetFullPath($PSScriptRoot) + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Unsafe fixture path.'
+}
 if (Test-Path $fixture) { Remove-Item -LiteralPath $fixture -Recurse -Force }
 $runner = Join-Path $fixture 'runner'
 $package = Join-Path $fixture 'package'
@@ -15,23 +18,31 @@ foreach ($name in @('plugins\ytm_pear_radio.asi','plugins\pear_phone_bridge.asi'
     'scripts\pear_radio_volume.luau','plugins\ytm_pear_radio.toml')) {
     Set-Content -LiteralPath (Join-Path $package $name) -Value "new $name"
 }
-Set-Content -LiteralPath (Join-Path $package 'pear-music-version.txt') -Value 'v0.3.0'
-$zip = Join-Path $fixture 'pear-music-0.3.0-windows-x64.zip'
+foreach ($name in @('README.md','LICENSE','THIRD_PARTY_NOTICES.md',
+    'third_party/VISE-LICENSE.txt','third_party/phone-kit-LICENSE-MIT.txt',
+    'third_party/Snake-LICENSE.txt')) {
+    $destination = Join-Path $package ('Pear Music Docs/' + $name)
+    New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $project $name) -Destination $destination
+}
+Set-Content -LiteralPath (Join-Path $package 'pear-music-version.txt') -Value 'v0.4.0'
+$zip = Join-Path $fixture 'pear-music-0.4.0-windows-x64.zip'
 Compress-Archive -Path (Join-Path $package '*') -DestinationPath $zip
 $digest = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 $script:mockRelease = [pscustomobject]@{
-    tag_name = 'v0.3.0'
+    tag_name = 'v0.4.0'
     assets = @([pscustomobject]@{
-        name = 'pear-music-0.3.0-windows-x64.zip'
+        name = 'pear-music-0.4.0-windows-x64.zip'
         digest = "sha256:$digest"
-        browser_download_url = 'https://github.com/weskerhelper/pear-music-radio/releases/download/v0.3.0/pear-music-0.3.0-windows-x64.zip'
+        browser_download_url = 'https://github.com/weskerhelper/pear-music-radio/releases/download/v0.4.0/pear-music-0.4.0-windows-x64.zip'
     })
 }
 function Invoke-RestMethod { param($Uri,$Headers,$TimeoutSec) return $script:mockRelease }
 function Invoke-WebRequest { param($Uri,$OutFile,[switch]$UseBasicParsing,$TimeoutSec) Copy-Item -LiteralPath $script:zip -Destination $OutFile }
 $script:zip = $zip
 . (Join-Path $project 'pear-music-updater.ps1') -RunnerRoot $runner
-if ((Get-Content -LiteralPath (Join-Path $runner 'pear-music-version.txt') -Raw).Trim() -ne 'v0.3.0') { throw 'Version was not updated.' }
+if ((Get-Content -LiteralPath (Join-Path $runner 'pear-music-version.txt') -Raw).Trim() -ne 'v0.4.0') { throw 'Version was not updated.' }
+if (-not (Test-Path -LiteralPath (Join-Path $runner 'Pear Music Docs/README.md'))) { throw 'Player README was not installed.' }
 if ((Get-Content -LiteralPath (Join-Path $runner 'plugins\ytm_pear_radio.toml') -Raw).Trim() -ne 'custom = true') { throw 'Custom config changed.' }
 if ((Get-Content -LiteralPath (Join-Path $runner 'plugins\ytm_pear_radio.asi') -Raw).Trim() -ne 'new plugins\ytm_pear_radio.asi') { throw 'Radio was not replaced.' }
 $backups = @(Get-ChildItem -LiteralPath (Join-Path $runner 'pear-music-backups') -Directory)
