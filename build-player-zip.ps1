@@ -58,4 +58,5 @@ try {
         throw 'Player ZIP contains an unexpected or build-only file.'
     }
 } finally { $archive.Dispose() }
+& (Join-Path $PSScriptRoot 'tests\previous-updater-smoke.ps1') -ZipPath $zip
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Select-Object Path,Hash

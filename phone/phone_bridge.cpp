@@ -37,10 +37,10 @@ VolumeStep volume_step = nullptr;
 bool volume_shown = false;
 std::atomic<unsigned> newer_version{0};
 HANDLE update_worker = nullptr;
-constexpr unsigned installed_version = 400; // v0.4.0; raise with each published build
+constexpr unsigned installed_version = 401; // v0.4.1; raise with each published build
 
 DWORD WINAPI check_release(void*) {
-    HINTERNET session = WinHttpOpen(L"PearMusic/0.4.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+    HINTERNET session = WinHttpOpen(L"PearMusic/0.4.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session) return 0;
     WinHttpSetTimeouts(session, 3000, 3000, 3000, 3000);
@@ -535,7 +535,7 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* d) {
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     if (!vise_host_compatible(api) || !info) return VISE_ERR_ABI_MISMATCH;
     host = api;
-    *info = {sizeof(*info), VISE_ABI_MAJOR, VISE_ABI_MINOR, view("Pear Music Phone"), view("0.4.0"), view("Pear Music contributors")};
+    *info = {sizeof(*info), VISE_ABI_MAJOR, VISE_ABI_MINOR, view("Pear Music Phone"), view("0.4.1"), view("Pear Music contributors")};
     if (api->subscribe_event(api->ctx, view("pear_phone:command"), on_command, nullptr, &command_sub) != VISE_OK)
         return VISE_ERR_UNAVAILABLE;
     if (api->register_tick(api->ctx, on_tick, nullptr, &tick) != VISE_OK) {

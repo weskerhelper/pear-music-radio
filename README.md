@@ -26,6 +26,8 @@ Pear checks the latest GitHub release once in the background when the game loads
 
 To update automatically, close the game and launcher, then double-click **Pear Music Update.cmd** in your launcher folder (the one containing `vise_core.dll`, `plugins`, and `scripts`). It downloads the official Windows release ZIP, verifies its published SHA-256 digest, checks the package version and files, and backs up every target before replacing anything. It preserves an existing `plugins/ytm_pear_radio.toml` and restores replaced files if installation fails. Keep the launcher closed until it finishes. If the network check fails, the existing installation remains usable.
 
+The updater in v0.4.1 and later accepts newly added Pear Music files in the mod's own `plugins`, `scripts`, and documentation paths. The updater checks every file path before installation and refuses files outside those paths. The older v0.3 updater cannot read the v0.4 package's additional documentation files, so v0.3 users need one manual upgrade.
+
 To update manually, close the game and launcher, choose **Extract All** on the new ZIP, then copy everything inside the extracted folder into that same launcher folder. Preserve your customized `plugins/ytm_pear_radio.toml` when replacing files.
 
 ## Uninstall

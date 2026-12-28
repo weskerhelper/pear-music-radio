@@ -15,6 +15,23 @@ function Assert-GameClosed {
     }
 }
 
+function Test-PearPackagePath([string]$name) {
+    if ($name.Length -gt 240) { return $false }
+    $parts = $name.Split('/')
+    if ($parts.Count -gt 12) { return $false }
+    foreach ($part in $parts) {
+        if ($part -cnotmatch '^[A-Za-z0-9][A-Za-z0-9 _.-]*$' -or
+            $part.EndsWith('.') -or $part.EndsWith(' ') -or
+            $part -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)') { return $false }
+    }
+    if (@('pear-music-version.txt', 'pear-music-updater.ps1', 'Pear Music Update.cmd') -ccontains $name) { return $true }
+    if ($name -cmatch '^plugins/(?:ytm_pear_|pear_)[A-Za-z0-9_.-]+\.(?:asi|toml)$') { return $true }
+    if ($name -cmatch '^scripts/pear_[A-Za-z0-9_.-]+\.luau$') { return $true }
+    if ($name -cmatch '^scripts/pear_[A-Za-z0-9_.-]+/.+$') { return $true }
+    if ($name -cmatch '^(?:Pear Music Docs|Pear Music)/.+$') { return $true }
+    return $false
+}
+
 Assert-GameClosed
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ 'User-Agent' = 'PearMusicUpdater'; 'Accept' = 'application/vnd.github+json';
@@ -56,16 +73,6 @@ try {
 
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $allowed = @('plugins/ytm_pear_radio.asi', 'plugins/ytm_pear_radio.toml',
-        'plugins/pear_phone_bridge.asi', 'scripts/pear_phone.luau',
-        'scripts/pear_radio_hint.luau', 'scripts/pear_radio_volume.luau',
-        'scripts/pear_phone/icon.png', 'pear-music-version.txt',
-        'pear-music-updater.ps1', 'Pear Music Update.cmd',
-        'Pear Music Docs/README.md', 'Pear Music Docs/LICENSE',
-        'Pear Music Docs/THIRD_PARTY_NOTICES.md',
-        'Pear Music Docs/third_party/VISE-LICENSE.txt',
-        'Pear Music Docs/third_party/phone-kit-LICENSE-MIT.txt',
-        'Pear Music Docs/third_party/Snake-LICENSE.txt')
     $legacy = $tag -ceq 'v0.2.0'
     $required = @('plugins/ytm_pear_radio.asi', 'plugins/pear_phone_bridge.asi',
         'scripts/pear_phone.luau', 'scripts/pear_radio_hint.luau')
@@ -78,19 +85,18 @@ try {
             'Pear Music Docs/third_party/Snake-LICENSE.txt'
     }
     $seen = @{}
+    $packageFiles = @()
     $archive = [IO.Compression.ZipFile]::OpenRead($zipPath)
     try {
         foreach ($entry in $archive.Entries) {
             $name = $entry.FullName.Replace('\', '/')
-            if ($name.StartsWith('/') -or $name.Contains('..') -or $name.Contains(':')) {
-                throw "Unsafe ZIP entry: $name"
-            }
             if ($name.EndsWith('/')) { continue }
             if ($legacy -and @('README.md','LICENSE','THIRD_PARTY_NOTICES.md') -ccontains $name) { continue }
-            if ($allowed -cnotcontains $name -or $seen.ContainsKey($name)) {
+            if (-not (Test-PearPackagePath $name) -or $seen.ContainsKey($name)) {
                 throw "Unexpected or duplicate ZIP entry: $name"
             }
             $seen[$name] = $true
+            $packageFiles += $name
             $output = Join-Path $stage ($name.Replace('/', [IO.Path]::DirectorySeparatorChar))
             New-Item -ItemType Directory -Force -Path (Split-Path $output) | Out-Null
             $inputStream = $entry.Open()
@@ -110,12 +116,11 @@ try {
     Assert-GameClosed
     $backup = Join-Path $root ("pear-music-backups\" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8))
     $plan = @()
-    foreach ($name in $allowed) {
-        if (-not $seen.ContainsKey($name)) { continue }
+    foreach ($name in $packageFiles) {
         $relative = $name.Replace('/', [IO.Path]::DirectorySeparatorChar)
         $destination = Join-Path $root $relative
-        if ($name -ceq 'plugins/ytm_pear_radio.toml' -and (Test-Path -LiteralPath $destination)) { continue }
-        if ($name -ceq 'Pear Music Update.cmd' -and (Test-Path -LiteralPath $destination)) { continue }
+        if ($name -cmatch '^plugins/(?:ytm_pear_|pear_)[A-Za-z0-9_.-]+\.toml$' -and
+            (Test-Path -LiteralPath $destination)) { continue }
         $source = Join-Path $stage $relative
         if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Staged file missing: $name" }
         $plan += [pscustomobject]@{ Name=$name; Path=$destination; Source=$source;

@@ -401,7 +401,7 @@ fn http_get(host: &str, path: &str, limit: usize) -> Option<Vec<u8>> {
     let wide_host: Vec<u16> = host.encode_utf16().chain(std::iter::once(0)).collect();
     let wide_path: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
     unsafe {
-        let session = Handle(WinHttpOpen(w!("PearMusicRadio/0.4 (+https://github.com/weskerhelper/pear-music-radio)"),
+        let session = Handle(WinHttpOpen(w!("PearMusicRadio/0.4.1 (+https://github.com/weskerhelper/pear-music-radio)"),
             WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, PCWSTR::null(), PCWSTR::null(), 0));
         if session.0.is_null() { return None; }
         let _ = WinHttpSetTimeouts(session.0, 3000, 3000, 3000, 3000);
